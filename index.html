@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#16213e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="記憶ゲーム">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>絵文字記憶ゲーム</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --card-size: clamp(60px, 18vw, 80px);
+    --grid-gap: clamp(8px, 2.5vw, 12px);
+    --bg-1: #1a1a2e;
+    --bg-2: #16213e;
+    --bg-3: #0f3460;
+    --accent: #64dfdf;
+    --accent-2: #48cae4;
+    --accent-glow: rgba(100,223,223,0.3);
+  }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, var(--bg-1), var(--bg-2), var(--bg-3));
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    color: #fff;
+    padding: 20px 14px;
+    overflow-y: auto;
+  }
+  body.theme-fruit {
+    --bg-1: #15351f; --bg-2: #2d6a4f; --bg-3: #ff8fab;
+    --accent: #ffd166; --accent-2: #52b788; --accent-glow: rgba(255,209,102,0.32);
+  }
+  body.theme-animal {
+    --bg-1: #132a13; --bg-2: #31572c; --bg-3: #4f772d;
+    --accent: #b5e48c; --accent-2: #76c893; --accent-glow: rgba(181,228,140,0.28);
+  }
+  body.theme-space {
+    --bg-1: #07001f; --bg-2: #240046; --bg-3: #3c096c;
+    --accent: #c77dff; --accent-2: #80ffdb; --accent-glow: rgba(199,125,255,0.3);
+  }
+  body.theme-jewel {
+    --bg-1: #001219; --bg-2: #005f73; --bg-3: #0a9396;
+    --accent: #94d2bd; --accent-2: #ee9b00; --accent-glow: rgba(148,210,189,0.32);
+  }
+  body.theme-party {
+    --bg-1: #2b1055; --bg-2: #ff006e; --bg-3: #ffbe0b;
+    --accent: #ffbe0b; --accent-2: #3a86ff; --accent-glow: rgba(255,190,11,0.34);
+  }
+
+  h1 { font-size: clamp(1.25rem, 7vw, 1.6rem); margin-bottom: 8px; text-shadow: 0 0 20px var(--accent-glow); white-space: nowrap; }
+
+  /* ---- 画面切り替え ---- */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 520px; }
+  .screen.active { display: flex; }
+
+  /* ---- スタート画面 ---- */
+  .selector-group { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; width: 100%; }
+  .selector-label { font-size: 0.75rem; color: rgba(255,255,255,0.5); letter-spacing: 0.05em; }
+  .selector-row   { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+  .sel-btn {
+    padding: 8px 14px; border-radius: 10px;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.07);
+    color: #fff; font-size: 0.9rem; cursor: pointer;
+    transition: all 0.2s; text-align: center; line-height: 1.5;
+  }
+  .sel-btn span { display: block; font-size: 0.7rem; opacity: 0.65; margin-top: 2px; }
+  .sel-btn:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+
+  .sel-btn.selected.easy    { background: rgba(72,202,228,0.2);  border-color: #48cae4; }
+  .sel-btn.selected.normal  { background: rgba(244,162,97,0.2);  border-color: #f4a261; }
+  .sel-btn.selected.hard    { background: rgba(230,57,70,0.2);   border-color: #e63946; }
+  .sel-btn.selected.extreme { background: rgba(155,45,202,0.2);  border-color: #c96eff; }
+  .sel-btn.selected.hide-low  { background: rgba(82,183,136,0.2);  border-color: #52b788; }
+  .sel-btn.selected.hide-mid  { background: rgba(244,162,97,0.2);  border-color: #f4a261; }
+  .sel-btn.selected.hide-high { background: rgba(230,57,70,0.2);   border-color: #e63946; }
+  .sel-btn.selected.hide-all  { background: rgba(155,45,202,0.2);  border-color: #c96eff; }
+  .sel-btn.selected.mode-place { background: rgba(100,223,223,0.2); border-color: #64dfdf; }
+  .sel-btn.selected.mode-order { background: rgba(255,209,102,0.2); border-color: #ffd166; }
+
+  #name-input {
+    padding: 8px 16px; border-radius: 10px;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.07);
+    color: #fff; font-size: 1rem; width: 220px; outline: none; text-align: center;
+  }
+  #name-input::placeholder { color: rgba(255,255,255,0.3); }
+  #name-input:focus { border-color: var(--accent); }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+
+  .main-btn {
+    padding: 12px 28px; font-size: 1rem; font-weight: bold;
+    white-space: nowrap; border: none; border-radius: 30px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #1a1a2e; cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 15px var(--accent-glow);
+  }
+  .main-btn:hover  { transform: translateY(-2px); box-shadow: 0 6px 20px var(--accent-glow); }
+  .main-btn:active { transform: translateY(0); }
+
+  .sub-btn {
+    padding: 12px 20px; font-size: 1rem; font-weight: bold;
+    white-space: nowrap; border: 2px solid rgba(255,255,255,0.2); border-radius: 30px;
+    background: rgba(255,255,255,0.07);
+    color: #fff; cursor: pointer; transition: all 0.2s;
+  }
+  .sub-btn:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+
+  .daily-panel {
+    width: min(420px, 100%); margin: 8px 0 4px; padding: 12px;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+    background: rgba(255,255,255,0.06); text-align: center;
+  }
+  .daily-title { font-weight: bold; color: #ffd166; margin-bottom: 4px; }
+  .daily-meta { font-size: 0.78rem; color: rgba(255,255,255,0.58); margin-bottom: 10px; }
+  .home-section {
+    width: min(420px, 100%); margin-top: 10px; padding: 12px;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    background: rgba(255,255,255,0.045);
+  }
+  .home-section-title { text-align: center; font-weight: bold; color: #64dfdf; margin-bottom: 10px; }
+  .compact-panel {
+    width: min(420px, 100%); margin-top: 8px;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    background: rgba(255,255,255,0.045); overflow: hidden;
+  }
+  .compact-toggle {
+    width: 100%; padding: 11px 12px; border: none;
+    background: rgba(255,255,255,0.06); color: #fff; cursor: pointer;
+    font-size: 0.95rem; font-weight: bold; text-align: left;
+  }
+  .compact-body { display: none; padding: 12px; }
+  .compact-panel.open .compact-body { display: block; }
+  .compact-panel.open .compact-toggle { color: var(--accent); }
+  .practice-level.selected { background: rgba(255,209,102,0.2); border-color: #ffd166; }
+  .practice-level:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  .achievement-panel {
+    width: min(420px, 100%); margin-top: 8px; padding: 12px;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+  }
+  .achievement-panel.compact-panel { padding: 0; }
+  .achievement-title { font-weight: bold; color: #64dfdf; text-align: center; margin-bottom: 8px; }
+  #achievement-list { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .achievement-chip {
+    padding: 6px 10px; border-radius: 18px; font-size: 0.78rem;
+    background: rgba(100,223,223,0.12); border: 1px solid rgba(100,223,223,0.32);
+    color: rgba(255,255,255,0.86);
+  }
+  .achievement-empty { font-size: 0.78rem; color: rgba(255,255,255,0.42); text-align: center; }
+
+  .theme-panel {
+    width: min(420px, 100%); margin-top: 8px; padding: 12px;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+  }
+  .theme-panel.compact-panel { padding: 0; }
+  .theme-title { font-weight: bold; color: #f4a261; text-align: center; margin-bottom: 8px; }
+  #theme-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .theme-btn {
+    padding: 9px 10px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.07); color: #fff;
+    cursor: pointer; text-align: left; transition: all 0.2s;
+  }
+  .theme-btn:hover { background: rgba(255,255,255,0.14); transform: translateY(-1px); }
+  .theme-btn.selected { border-color: #f4a261; box-shadow: 0 0 16px rgba(244,162,97,0.24); }
+  .theme-btn.locked { opacity: 0.45; cursor: default; }
+  .theme-btn.locked:hover { transform: none; background: rgba(255,255,255,0.07); }
+  .theme-name { font-weight: bold; font-size: 0.86rem; }
+  .theme-rule { margin-top: 2px; font-size: 0.68rem; color: rgba(255,255,255,0.48); }
+  .sound-row { margin-top: 10px; text-align: center; }
+  .utility-row {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    margin: -2px 0 10px;
+  }
+  .utility-btn {
+    padding: 7px 11px; font-size: 0.82rem; font-weight: bold;
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 18px;
+    background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.82);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .utility-btn:hover { background: rgba(255,255,255,0.13); transform: translateY(-1px); }
+
+  /* ---- ゲーム画面 ---- */
+  #game-badges { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center; }
+
+  .badge {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px; padding: 4px 14px; font-size: 0.82rem;
+  }
+  .badge.diff-easy    { border-color: #48cae4; color: #48cae4; }
+  .badge.diff-normal  { border-color: #f4a261; color: #f4a261; }
+  .badge.diff-hard    { border-color: #e63946; color: #e63946; }
+  .badge.diff-extreme { border-color: #c96eff; color: #c96eff; }
+  .badge.hide-low     { border-color: #52b788; color: #52b788; }
+  .badge.hide-mid     { border-color: #f4a261; color: #f4a261; }
+  .badge.hide-high    { border-color: #e63946; color: #e63946; }
+  .badge.hide-all     { border-color: #c96eff; color: #c96eff; }
+  .badge.mode-place   { border-color: #64dfdf; color: #64dfdf; }
+  .badge.mode-order   { border-color: #ffd166; color: #ffd166; }
+
+  #countdown {
+    font-size: 3rem; font-weight: bold; color: #64dfdf;
+    min-height: 60px; text-shadow: 0 0 15px #64dfdf;
+  }
+  #timer {
+    font-size: 1.8rem; font-weight: bold; color: #ffd166;
+    min-height: 44px; text-shadow: 0 0 12px rgba(255,209,102,0.5);
+  }
+  #game-status { font-size: 1rem; color: #aad4f5; margin-bottom: 8px; min-height: 28px; text-align: center; }
+
+  #grid { display: grid; gap: var(--grid-gap); margin: 16px 0; max-width: 100%; }
+
+  .card {
+    width: var(--card-size); height: var(--card-size); border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(1.8rem, 9vw, 2.4rem); background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.2); transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    animation: cardIn 0.28s ease both;
+    transform-style: preserve-3d;
+  }
+  .card.flip-hide { animation: flipHide 0.34s ease both; }
+  .card.hidden { background: rgba(255,255,255,0.05); border: 2px dashed rgba(255,255,255,0.3); font-size: clamp(1.1rem, 6vw, 1.5rem); color: rgba(255,255,255,0.3); }
+  .card.hidden.active { border-color: #64dfdf; box-shadow: 0 0 20px rgba(100,223,223,0.4); animation: pulse 1s infinite; }
+  .card.correct { background: rgba(50,200,100,0.3); border-color: #32c864; box-shadow: 0 0 20px rgba(50,200,100,0.5); animation: popCorrect 0.38s ease; }
+  .card.wrong   { background: rgba(220,50,50,0.3);  border-color: #dc3232; box-shadow: 0 0 20px rgba(220,50,50,0.5); animation: shakeWrong 0.38s ease; }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes flipHide {
+    0%   { transform: rotateY(0deg) scale(1); }
+    49%  { transform: rotateY(88deg) scale(0.96); }
+    50%  { transform: rotateY(90deg) scale(0.96); }
+    100% { transform: rotateY(0deg) scale(1); }
+  }
+  @keyframes popCorrect {
+    0%   { transform: scale(1); }
+    45%  { transform: scale(1.16); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shakeWrong {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-7px); }
+    40%     { transform: translateX(7px); }
+    60%     { transform: translateX(-5px); }
+    80%     { transform: translateX(5px); }
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 20px rgba(100,223,223,0.4); }
+    50%      { box-shadow: 0 0 35px rgba(100,223,223,0.7); }
+  }
+
+  .confetti {
+    position: fixed; top: -12px; width: 8px; height: 12px;
+    border-radius: 2px; pointer-events: none; z-index: 10;
+    animation: confettiFall 1.6s ease-in forwards;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; width: min(320px, 100%); }
+  .choice-btn {
+    padding: 14px 20px; font-size: 2rem;
+    border: 2px solid rgba(255,255,255,0.2); border-radius: 12px;
+    background: rgba(255,255,255,0.1); color: #fff; cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .choice-btn:hover  { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.5); transform: scale(1.05); }
+  .choice-btn:active { transform: scale(0.97); }
+  .choice-btn.correct { background: rgba(50,200,100,0.4); border-color: #32c864; }
+  .choice-btn.wrong   { background: rgba(220,50,50,0.4);  border-color: #dc3232; }
+
+  #progress { font-size: 0.85rem; color: #aad4f5; margin-top: 8px; min-height: 20px; }
+
+  /* ---- 結果画面 ---- */
+  #result-screen { gap: 10px; }
+  #result-icon  { font-size: 3.5rem; }
+  #result-title { font-size: 1.8rem; }
+  #result-time  { font-size: 2.2rem; font-weight: bold; color: #ffd166; text-shadow: 0 0 10px rgba(255,209,102,0.4); }
+  #result-rank  { font-size: 1rem; color: #aad4f5; }
+  #result-new   { font-size: 1rem; color: #32c864; font-weight: bold; min-height: 22px; }
+  #result-detail { font-size: 0.9rem; color: rgba(255,255,255,0.68); text-align: center; min-height: 24px; }
+  #result-achievements { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 32px; }
+
+  /* ---- ランキング画面 ---- */
+  #ranking-screen { gap: 0; }
+  #ranking-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 16px; }
+  #ranking-header h2 { font-size: 1.4rem; }
+  #ranking-close {
+    background: rgba(255,255,255,0.1); border: none; color: #fff;
+    font-size: 1.2rem; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+  }
+  #ranking-close:hover { background: rgba(255,255,255,0.2); }
+
+  #ranking-filter {
+    align-self: flex-start; margin-bottom: 10px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 20px; color: rgba(255,255,255,0.72);
+    padding: 5px 12px; font-size: 0.78rem;
+  }
+
+  #ranking-list { width: 100%; max-height: 60vh; overflow-y: auto; }
+
+  .rank-entry {
+    display: grid; grid-template-columns: 36px 1fr auto;
+    align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 10px; font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .rank-entry:hover { background: rgba(255,255,255,0.05); }
+  .rank-num { font-weight: bold; text-align: center; font-size: 0.85rem; color: rgba(255,255,255,0.5); }
+  .rank-num.top1 { color: #ffd700; font-size: 1rem; }
+  .rank-num.top2 { color: #c0c0c0; }
+  .rank-num.top3 { color: #cd7f32; }
+  .rank-info { display: flex; flex-direction: column; gap: 2px; }
+  .rank-name { font-weight: bold; font-size: 0.95rem; }
+  .rank-meta { font-size: 0.72rem; color: rgba(255,255,255,0.45); }
+  .rank-time  { font-weight: bold; color: #ffd166; font-size: 0.95rem; text-align: right; }
+  .rank-level { font-size: 0.78rem; color: rgba(255,255,255,0.5); text-align: right; }
+  .rank-more  { text-align: center; padding: 12px; color: rgba(255,255,255,0.35); font-size: 0.82rem; }
+  #ranking-empty { text-align: center; color: rgba(255,255,255,0.35); padding: 32px; }
+
+  /* ---- 成績画面 ---- */
+  #stats-screen { gap: 12px; }
+  .screen-header {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; margin-bottom: 4px;
+  }
+  .screen-header h2 { font-size: 1.4rem; }
+  .icon-close {
+    background: rgba(255,255,255,0.1); border: none; color: #fff;
+    font-size: 1.2rem; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+  }
+  .icon-close:hover { background: rgba(255,255,255,0.2); }
+  #stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    width: 100%;
+  }
+  .stat-box {
+    min-height: 78px; padding: 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.13);
+  }
+  .stat-label { font-size: 0.72rem; color: rgba(255,255,255,0.48); margin-bottom: 6px; }
+  .stat-value { font-size: 1.35rem; font-weight: bold; color: #ffd166; line-height: 1.2; }
+  .stat-note { font-size: 0.72rem; color: rgba(255,255,255,0.48); margin-top: 4px; }
+  #recent-stats {
+    width: 100%; padding: 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+  }
+  #recent-stats h3 { font-size: 1rem; margin-bottom: 8px; color: #64dfdf; }
+  #daily-calendar {
+    width: 100%; padding: 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+  }
+  #daily-calendar h3 { font-size: 1rem; margin-bottom: 8px; color: #ffd166; }
+  #calendar-list { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+  .calendar-day {
+    min-height: 58px; padding: 7px 4px; border-radius: 10px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    text-align: center; font-size: 0.72rem; color: rgba(255,255,255,0.58);
+  }
+  .calendar-day.done {
+    background: rgba(82,183,136,0.18); border-color: rgba(82,183,136,0.45);
+    color: rgba(255,255,255,0.9);
+  }
+  .calendar-mark { font-size: 1.1rem; margin-top: 4px; }
+  .calendar-time { font-size: 0.66rem; color: #ffd166; margin-top: 2px; }
+  .recent-entry {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.07);
+    font-size: 0.86rem;
+  }
+  .recent-entry:last-child { border-bottom: none; }
+  .recent-meta { color: rgba(255,255,255,0.52); font-size: 0.72rem; margin-top: 2px; }
+  .recent-time { color: #ffd166; font-weight: bold; text-align: right; }
+  .stats-empty { color: rgba(255,255,255,0.42); font-size: 0.82rem; padding: 12px 0; text-align: center; }
+
+  /* ---- 遊び方画面 ---- */
+  #help-screen { gap: 12px; }
+  .help-card {
+    width: 100%; padding: 13px 14px; border-radius: 12px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13);
+  }
+  .help-card h3 { font-size: 1rem; color: #64dfdf; margin-bottom: 6px; }
+  .help-card p { font-size: 0.88rem; line-height: 1.65; color: rgba(255,255,255,0.76); }
+  .help-card strong { color: #ffd166; }
+  .help-recommend {
+    width: 100%; padding: 12px 14px; border-radius: 12px;
+    background: rgba(255,209,102,0.1); border: 1px solid rgba(255,209,102,0.28);
+    color: rgba(255,255,255,0.88); font-size: 0.9rem; line-height: 1.6;
+    text-align: center;
+  }
+
+  /* ---- 設定画面 ---- */
+  #settings-screen { gap: 12px; }
+  .settings-panel {
+    width: 100%; padding: 12px; border-radius: 12px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13);
+  }
+  .settings-panel h3 { font-size: 1rem; color: #64dfdf; margin-bottom: 8px; }
+  .settings-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .danger-btn {
+    padding: 10px 14px; font-size: 0.9rem; font-weight: bold;
+    white-space: nowrap; border: 2px solid rgba(230,57,70,0.45); border-radius: 30px;
+    background: rgba(230,57,70,0.12); color: #fff; cursor: pointer; transition: all 0.2s;
+  }
+  .danger-btn:hover { background: rgba(230,57,70,0.22); transform: translateY(-1px); }
+  #settings-summary { font-size: 0.84rem; line-height: 1.7; color: rgba(255,255,255,0.72); }
+
+  @media (max-width: 380px) {
+    body { padding-inline: 10px; }
+    .btn-row { width: 100%; justify-content: center; }
+    .main-btn, .sub-btn { padding-inline: 18px; }
+    #stats-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🧠 絵文字記憶ゲーム</h1>
+
+<!-- スタート画面 -->
+<div class="screen active" id="start-screen">
+  <div class="utility-row">
+    <button class="utility-btn" onclick="showScreen('help-screen')">？ 遊び方</button>
+    <button class="utility-btn" onclick="showScreen('settings-screen')">⚙ 設定</button>
+    <button class="utility-btn" id="sound-btn" onclick="toggleSound()">🔊 音 ON</button>
+  </div>
+
+  <div class="selector-group">
+    <div class="selector-label">なまえ</div>
+    <input id="name-input" type="text" maxlength="16" placeholder="名前を入力してね" autocomplete="off">
+  </div>
+
+  <div class="selector-group">
+    <div class="selector-label">モード</div>
+    <div class="selector-row" id="mode-select">
+      <button class="sel-btn mode-place selected" onclick="setMemoryMode('place')">場所記憶<span>消えた場所を答える</span></button>
+      <button class="sel-btn mode-order" onclick="setMemoryMode('order')">順番記憶<span>表示順に答える</span></button>
+    </div>
+  </div>
+
+  <div class="selector-group">
+    <div class="selector-label">難易度</div>
+    <div class="selector-row" id="diff-select">
+      <button class="sel-btn easy"            onclick="setDiff('easy')"   >やさしい<span>20秒</span></button>
+      <button class="sel-btn normal selected" onclick="setDiff('normal')" >ふつう<span>12秒</span></button>
+      <button class="sel-btn hard"            onclick="setDiff('hard')"   >むずかしい<span>8秒</span></button>
+      <button class="sel-btn extreme"         onclick="setDiff('extreme')">激ムズ<span>5秒</span></button>
+    </div>
+    <div class="selector-label" id="difficulty-summary"></div>
+  </div>
+
+  <div class="compact-panel" id="play-settings-panel">
+    <button class="compact-toggle" onclick="togglePanel('play-settings-panel')">▶ カスタム設定</button>
+    <div class="compact-body">
+  <div class="selector-group">
+    <div class="selector-label">消える量</div>
+    <div class="selector-row" id="hide-select">
+      <button class="sel-btn hide-low"          onclick="setHide('low')" >すこし<span>25%</span></button>
+      <button class="sel-btn hide-mid selected" onclick="setHide('mid')" >ふつう<span>50%</span></button>
+      <button class="sel-btn hide-high"         onclick="setHide('high')">おおめ<span>75%</span></button>
+      <button class="sel-btn hide-all"          onclick="setHide('all')" >全部<span>100%</span></button>
+    </div>
+  </div>
+  </div>
+  </div>
+
+  <div class="compact-panel" id="practice-panel">
+    <button class="compact-toggle" onclick="togglePanel('practice-panel')">▶ 練習モード</button>
+    <div class="compact-body">
+    <div class="selector-group">
+      <div class="selector-label">レベルを選んで1回だけ練習</div>
+      <div class="selector-row" id="practice-select">
+        <button class="sel-btn practice-level selected" onclick="setPracticeLevel(1)">1</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(2)">2</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(3)">3</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(4)">4</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(5)">5</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(6)">6</button>
+        <button class="sel-btn practice-level" onclick="setPracticeLevel(7)">7</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="sub-btn" onclick="startPractice()">練習する</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="main-btn" onclick="startGame()">スタート</button>
+    <button class="sub-btn"  onclick="showScreen('ranking-screen')">🏆 ランキング</button>
+    <button class="sub-btn"  onclick="showScreen('stats-screen')">📊 成績</button>
+  </div>
+
+  <div class="daily-panel">
+    <div class="daily-title">今日のチャレンジ</div>
+    <div class="daily-meta" id="daily-status">今日だけの固定問題に挑戦しよう</div>
+    <button class="sub-btn" onclick="startDailyChallenge()">☀ 今日の問題</button>
+  </div>
+
+  <div class="theme-panel compact-panel" id="theme-panel">
+    <button class="compact-toggle" onclick="togglePanel('theme-panel')">▶ テーマ</button>
+    <div class="compact-body">
+    <div class="theme-title">テーマ</div>
+    <div id="theme-list"></div>
+    </div>
+  </div>
+
+  <div class="achievement-panel compact-panel" id="achievement-panel">
+    <button class="compact-toggle" onclick="togglePanel('achievement-panel')">▶ 称号</button>
+    <div class="compact-body">
+    <div class="achievement-title">称号</div>
+    <div id="achievement-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ゲーム画面 -->
+<div class="screen" id="game-screen">
+  <div id="game-badges"></div>
+  <div id="countdown"></div>
+  <div id="timer"></div>
+  <div id="game-status"></div>
+  <div id="grid"></div>
+  <div id="choices"></div>
+  <div id="progress"></div>
+</div>
+
+<!-- 結果画面 -->
+<div class="screen" id="result-screen">
+  <div id="result-icon"></div>
+  <div id="result-title"></div>
+  <div id="result-time"></div>
+  <div id="result-rank"></div>
+  <div id="result-new"></div>
+  <div id="result-detail"></div>
+  <div id="result-achievements"></div>
+  <div class="btn-row" style="margin-top:20px">
+    <button class="main-btn" id="next-btn" onclick="onNextBtn()">終了</button>
+    <button class="sub-btn"  onclick="showScreen('ranking-screen')">🏆 ランキング</button>
+  </div>
+</div>
+
+<!-- ランキング画面 -->
+<div class="screen" id="ranking-screen">
+  <div id="ranking-header">
+    <h2>🏆 ランキング</h2>
+    <button id="ranking-close" onclick="showScreen('start-screen')">✕</button>
+  </div>
+  <div id="ranking-filter"></div>
+  <div id="ranking-list"></div>
+  <button class="sub-btn" style="margin-top:16px" onclick="showScreen('start-screen')">← 戻る</button>
+</div>
+
+<!-- 成績画面 -->
+<div class="screen" id="stats-screen">
+  <div class="screen-header">
+    <h2>📊 成績</h2>
+    <button class="icon-close" onclick="showScreen('start-screen')">✕</button>
+  </div>
+  <div id="stats-grid"></div>
+  <div id="daily-calendar">
+    <h3>最近7日のデイリー</h3>
+    <div id="calendar-list"></div>
+  </div>
+  <div id="recent-stats">
+    <h3>最近の全クリア</h3>
+    <div id="recent-list"></div>
+  </div>
+  <button class="sub-btn" onclick="showScreen('start-screen')">← 戻る</button>
+</div>
+
+<!-- 設定画面 -->
+<div class="screen" id="settings-screen">
+  <div class="screen-header">
+    <h2>⚙ 設定</h2>
+    <button class="icon-close" onclick="showScreen('start-screen')">✕</button>
+  </div>
+  <div class="settings-panel">
+    <h3>保存データ</h3>
+    <div id="settings-summary"></div>
+  </div>
+  <div class="settings-panel">
+    <h3>音</h3>
+    <div class="settings-row">
+      <button class="sub-btn" onclick="toggleSound()">🔊 音 ON/OFF</button>
+    </div>
+  </div>
+  <div class="settings-panel">
+    <h3>リセット</h3>
+    <div class="settings-row">
+      <button class="danger-btn" onclick="resetScores()">通常記録</button>
+      <button class="danger-btn" onclick="resetDailyScores()">デイリー</button>
+      <button class="danger-btn" onclick="resetAchievements()">称号</button>
+      <button class="danger-btn" onclick="resetTheme()">テーマ</button>
+      <button class="danger-btn" onclick="resetAllData()">全データ</button>
+    </div>
+  </div>
+  <button class="sub-btn" onclick="showScreen('start-screen')">← 戻る</button>
+</div>
+
+<!-- 遊び方画面 -->
+<div class="screen" id="help-screen">
+  <div class="screen-header">
+    <h2>？ 遊び方</h2>
+    <button class="icon-close" onclick="showScreen('start-screen')">✕</button>
+  </div>
+  <div class="help-recommend">
+    まずは <strong>場所記憶 / やさしい / すこし</strong> がおすすめです。
+  </div>
+  <div class="help-card">
+    <h3>場所記憶</h3>
+    <p>最初にカードの位置と絵文字を覚えます。時間が終わると一部のカードが「？」になるので、光っている場所にあった絵文字を選びます。</p>
+  </div>
+  <div class="help-card">
+    <h3>順番記憶</h3>
+    <p>表示されたカードを、左上から順番どおりに思い出すモードです。場所記憶より少し難しめなので、慣れてから挑戦すると気持ちよく遊べます。</p>
+  </div>
+  <div class="help-card">
+    <h3>難易度</h3>
+    <p><strong>やさしい</strong> は20秒で2ミスまでOK、<strong>ふつう</strong> は12秒で1ミスまでOKです。むずかしい以上はノーミス勝負です。</p>
+  </div>
+  <div class="help-card">
+    <h3>デイリー・称号・テーマ</h3>
+    <p>今日のチャレンジは日替わりの固定問題です。クリアすると称号やテーマが増えていきます。成績画面ではベスト記録や達成日数を確認できます。</p>
+  </div>
+  <button class="sub-btn" onclick="showScreen('start-screen')">← 戻る</button>
+</div>
+
+<script>
+const EMOJIS = [
+  '🍎','🍊','🍋','🍇','🍓','🍉','🍑','🍒','🥝','🫐',
+  '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯',
+  '🚀','🌈','⭐','🎸','🎯','🎩','🎪','🎭','🎨','🎬',
+  '🌸','🌺','🌻','🌹','🌷','🍀','🌵','🎋','🎍','🍄',
+  '💎','🔮','🏆','🎁','🎀','🎊','🎉','🎈','🪄','🔑'
+];
+
+const THEMES = {
+  mix: {
+    label: 'ミックス', rule: '最初から',
+    emojis: EMOJIS
+  },
+  fruit: {
+    label: 'フルーツ', rule: '最初から',
+    emojis: ['🍎','🍊','🍋','🍇','🍓','🍉','🍑','🍒','🥝','🫐','🍍','🍌','🍐','🍏','🥭','🍈','🍅','🥥','🍆','🥑']
+  },
+  animal: {
+    label: 'どうぶつ', rule: '初クリアで解放',
+    unlock: function() { return hasAchievement('first_clear'); },
+    emojis: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐧','🐤','🦉','🦄','🐢']
+  },
+  space: {
+    label: '宇宙', rule: 'デイリークリアで解放',
+    unlock: function() { return hasAchievement('daily_clear'); },
+    emojis: ['🚀','🛸','🌎','🌙','☀️','⭐','🌟','✨','☄️','🪐','🌌','👽','🤖','🔭','🛰️','🌠','💫','⚡','🔥','💎']
+  },
+  jewel: {
+    label: '宝石', rule: '称号3個で解放',
+    unlock: function() { return loadAchievements().length >= 3; },
+    emojis: ['💎','🔮','💍','👑','🏆','🎁','🔑','🪙','⭐','🌟','✨','🎀','🪄','🧿','💠','🔷','🔶','🟣','🟡','🟢']
+  },
+  party: {
+    label: 'パーティー', rule: '激ムズクリアで解放',
+    unlock: function() { return hasAchievement('extreme_clear'); },
+    emojis: ['🎉','🎊','🎈','🎁','🎂','🍰','🍩','🍪','🍭','🍬','🎵','🎸','🎤','🎧','🎬','🎨','🎯','🏆','🥇','✨']
+  }
+};
+
+const DIFF = {
+  easy:    { label: 'やさしい 20秒',  sec: 20, miss: 2, maxCards: 10, hide: 'low',  badge: 'diff-easy'    },
+  normal:  { label: 'ふつう 12秒',    sec: 12, miss: 1, maxCards: 12, hide: 'mid',  badge: 'diff-normal'  },
+  hard:    { label: 'むずかしい 8秒', sec: 8,  miss: 0, maxCards: 16, hide: 'high', badge: 'diff-hard'    },
+  extreme: { label: '激ムズ 5秒',     sec: 5,  miss: 0, maxCards: 16, hide: 'all',  badge: 'diff-extreme' },
+};
+
+const HIDE = {
+  low:  { label: '25%消える',  rate: 0.25, badge: 'hide-low'  },
+  mid:  { label: '50%消える',  rate: 0.50, badge: 'hide-mid'  },
+  high: { label: '75%消える',  rate: 0.75, badge: 'hide-high' },
+  all:  { label: '全部消える', rate: 1.00, badge: 'hide-all'  },
+};
+
+const MEMORY_MODE = {
+  place: { label: '場所記憶', badge: 'mode-place' },
+  order: { label: '順番記憶', badge: 'mode-order' }
+};
+
+var MAX_LEVEL = 7;
+
+var difficulty = 'normal';
+var hideRate   = 'mid';
+var memoryMode = 'place';
+var practiceLevel = 1;
+var level      = 1;
+var lastWon    = false;
+var cards = [], hiddenIndexes = [], answers = [];
+var currentQuestionIndex = 0;
+var quizStartTime = 0, timerInterval = null;
+var playerName = 'ゲスト';
+var runTotalTime = 0;
+var gameMode = 'normal';
+var selectedTheme = 'mix';
+
+const LS_KEY = 'emoji_memory_scores';
+const DAILY_KEY = 'emoji_memory_daily_scores';
+const ACHIEVEMENT_KEY = 'emoji_memory_achievements';
+const THEME_KEY = 'emoji_memory_theme';
+const SOUND_KEY = 'emoji_memory_sound';
+var soundEnabled = true;
+var audioCtx = null;
+const ACHIEVEMENTS = {
+  first_clear: { title: 'はじめての記憶士', desc: '全レベルを初クリア' },
+  daily_clear: { title: '今日の集中者', desc: '今日のチャレンジをクリア' },
+  daily_3: { title: '継続の芽', desc: 'デイリーを3日分クリア' },
+  extreme_clear: { title: '記憶王', desc: '激ムズで全レベルクリア' },
+  all_hidden_clear: { title: '完全記憶', desc: '全部消える設定で全レベルクリア' },
+  speed_clear: { title: '電光石火', desc: '合計30秒以内で全レベルクリア' }
+};
+
+// ---- 画面切り替え ----
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'ranking-screen') renderRanking();
+  if (id === 'stats-screen') renderStats();
+  if (id === 'settings-screen') renderSettings();
+}
+
+function togglePanel(id) {
+  var panel = document.getElementById(id);
+  if (!panel) return;
+  panel.classList.toggle('open');
+  updatePanelToggle(panel);
+}
+
+function updatePanelToggle(panel) {
+  var btn = panel.querySelector('.compact-toggle');
+  if (!btn) return;
+  btn.textContent = (panel.classList.contains('open') ? '▼ ' : '▶ ') + btn.textContent.replace(/^[▶▼]\s*/, '');
+}
+
+// ---- セレクター ----
+function setDiff(d) {
+  difficulty = d;
+  document.querySelectorAll('#diff-select .sel-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelector('#diff-select .sel-btn.' + d).classList.add('selected');
+  setHide(DIFF[d].hide);
+  updatePracticeLevelButtons();
+  updateDifficultySummary();
+}
+
+function setHide(h) {
+  hideRate = h;
+  document.querySelectorAll('#hide-select .sel-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelector('#hide-select .sel-btn.hide-' + h).classList.add('selected');
+  updateDifficultySummary();
+}
+
+function updateDifficultySummary() {
+  var el = document.getElementById('difficulty-summary');
+  if (!el) return;
+  var diff = DIFF[difficulty];
+  el.textContent = diff.sec + '秒 / ' + HIDE[hideRate].label + ' / ミスOK ' + diff.miss + ' / ' + maxLevelForDifficulty() + 'レベル / 最大' + diff.maxCards + '枚';
+}
+
+function setMemoryMode(mode) {
+  memoryMode = mode;
+  document.querySelectorAll('#mode-select .sel-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelector('#mode-select .sel-btn.mode-' + mode).classList.add('selected');
+}
+
+function setPracticeLevel(lv) {
+  practiceLevel = Math.min(lv, maxLevelForDifficulty());
+  document.querySelectorAll('#practice-select .sel-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('#practice-select .sel-btn')[practiceLevel - 1].classList.add('selected');
+}
+
+function updatePracticeLevelButtons() {
+  var max = maxLevelForDifficulty();
+  if (practiceLevel > max) practiceLevel = max;
+  document.querySelectorAll('#practice-select .sel-btn').forEach(function(btn, i) {
+    btn.disabled = i + 1 > max;
+    btn.classList.toggle('selected', i + 1 === practiceLevel);
+  });
+}
+
+// ---- スコア管理 ----
+function loadScores() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
+  catch(e) { return []; }
+}
+
+function saveScore(entry) {
+  var scores = loadScores();
+  scores.push(entry);
+  localStorage.setItem(LS_KEY, JSON.stringify(scores));
+}
+
+function todayKey() {
+  return dateKey(new Date());
+}
+
+function dateKey(d) {
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function todayLabel() {
+  return new Date().toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' });
+}
+
+function dateLabel(d) {
+  return d.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+}
+
+function loadDailyScores() {
+  try { return JSON.parse(localStorage.getItem(DAILY_KEY)) || {}; }
+  catch(e) { return {}; }
+}
+
+function getTodayBest() {
+  var record = loadDailyScores()[todayKey()];
+  return record ? record.time : null;
+}
+
+function saveTodayBest(time) {
+  var scores = loadDailyScores();
+  var key = todayKey();
+  if (!scores[key] || time < scores[key].time) {
+    scores[key] = {
+      time: time,
+      name: playerName,
+      date: key,
+      label: todayLabel()
+    };
+    localStorage.setItem(DAILY_KEY, JSON.stringify(scores));
+    return true;
+  }
+  return false;
+}
+
+function dailyClearCount() {
+  return Object.keys(loadDailyScores()).length;
+}
+
+function dailyStreak() {
+  var scores = loadDailyScores();
+  var streak = 0;
+  var d = new Date();
+  while (scores[dateKey(d)]) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+function loadAchievements() {
+  try { return JSON.parse(localStorage.getItem(ACHIEVEMENT_KEY)) || []; }
+  catch(e) { return []; }
+}
+
+function hasAchievement(id) {
+  return loadAchievements().indexOf(id) !== -1;
+}
+
+function saveAchievements(ids) {
+  localStorage.setItem(ACHIEVEMENT_KEY, JSON.stringify(ids));
+}
+
+function awardAchievements(candidates) {
+  var owned = loadAchievements();
+  var newly = [];
+  candidates.forEach(function(id) {
+    if (ACHIEVEMENTS[id] && owned.indexOf(id) === -1) {
+      owned.push(id);
+      newly.push(id);
+    }
+  });
+  if (newly.length > 0) {
+    saveAchievements(owned);
+    updateAchievementsDisplay();
+    renderThemeSelector();
+  }
+  return newly;
+}
+
+function achievementChips(ids) {
+  if (ids.length === 0) return '';
+  return ids.map(function(id) {
+    return '<div class="achievement-chip">🏅 ' + esc(ACHIEVEMENTS[id].title) + '</div>';
+  }).join('');
+}
+
+function updateAchievementsDisplay() {
+  var el = document.getElementById('achievement-list');
+  if (!el) return;
+  var owned = loadAchievements();
+  if (owned.length === 0) {
+    el.innerHTML = '<div class="achievement-empty">全クリアで称号を獲得できるよ</div>';
+    return;
+  }
+  el.innerHTML = achievementChips(owned);
+}
+
+function themeUnlocked(key) {
+  var theme = THEMES[key];
+  if (!theme) return false;
+  return !theme.unlock || theme.unlock();
+}
+
+function currentTheme() {
+  if (!themeUnlocked(selectedTheme)) selectedTheme = 'mix';
+  return THEMES[selectedTheme] || THEMES.mix;
+}
+
+function currentEmojis() {
+  return currentTheme().emojis;
+}
+
+function applyVisualTheme() {
+  document.body.classList.remove('theme-fruit', 'theme-animal', 'theme-space', 'theme-jewel', 'theme-party');
+  if (selectedTheme !== 'mix') document.body.classList.add('theme-' + selectedTheme);
+}
+
+function setTheme(key) {
+  if (!themeUnlocked(key)) return;
+  selectedTheme = key;
+  localStorage.setItem(THEME_KEY, selectedTheme);
+  applyVisualTheme();
+  renderThemeSelector();
+}
+
+function renderThemeSelector() {
+  var el = document.getElementById('theme-list');
+  if (!el) return;
+  if (!themeUnlocked(selectedTheme)) selectedTheme = 'mix';
+  el.innerHTML = Object.keys(THEMES).map(function(key) {
+    var theme = THEMES[key];
+    var unlocked = themeUnlocked(key);
+    var classes = 'theme-btn' + (key === selectedTheme ? ' selected' : '') + (unlocked ? '' : ' locked');
+    var action = unlocked ? ' onclick="setTheme(\'' + key + '\')"' : '';
+    var mark = unlocked ? (key === selectedTheme ? ' 使用中' : '') : ' 🔒';
+    return '<button class="' + classes + '"' + action + '>' +
+      '<div class="theme-name">' + esc(theme.label + mark) + '</div>' +
+      '<div class="theme-rule">' + esc(theme.rule) + '</div>' +
+    '</button>';
+  }).join('');
+}
+
+function getSortedScores() {
+  return loadScores().sort(function(a, b) { return a.time - b.time; });
+}
+
+function bestNormalScore() {
+  var scores = getSortedScores();
+  return scores.length > 0 ? scores[0] : null;
+}
+
+function scoreMatchesCurrentSettings(score) {
+  var currentDiff = DIFF[difficulty];
+  var currentHide = HIDE[hideRate];
+  var diffMatches = score.diffKey ? score.diffKey === difficulty : score.diff === currentDiff.label;
+  var hideMatches = memoryMode === 'order' ? true : (score.hideKey ? score.hideKey === hideRate : score.hide === currentHide.label);
+  var modeMatches = score.modeKey ? score.modeKey === memoryMode : memoryMode === 'place';
+  return diffMatches && hideMatches && modeMatches;
+}
+
+function playRuleLabel() {
+  return memoryMode === 'order' ? '全カード順番' : HIDE[hideRate].label;
+}
+
+function playRuleKey() {
+  return memoryMode === 'order' ? 'order-all' : hideRate;
+}
+
+function getCurrentSortedScores() {
+  return loadScores()
+    .filter(scoreMatchesCurrentSettings)
+    .sort(function(a, b) { return a.time - b.time; });
+}
+
+function currentBestBeforeSave() {
+  var sorted = getCurrentSortedScores();
+  return sorted.length > 0 ? sorted[0] : null;
+}
+
+function getRank(entry) {
+  var sorted = getCurrentSortedScores();
+  var idx = sorted.findIndex(function(s) {
+    return s.name === entry.name && Math.abs(s.time - entry.time) < 0.001 && s.date === entry.date;
+  });
+  return idx + 1;
+}
+
+function fmtTime(s) { return s.toFixed(2) + '秒'; }
+
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) audioCtx = new AudioContextClass();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function tone(freq, start, duration, type, volume) {
+  var ctx = ensureAudio();
+  if (!ctx) return;
+  var osc = ctx.createOscillator();
+  var gain = ctx.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+  gain.gain.exponentialRampToValueAtTime(volume || 0.08, ctx.currentTime + start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(ctx.currentTime + start);
+  osc.stop(ctx.currentTime + start + duration + 0.02);
+}
+
+function playSound(name) {
+  if (!soundEnabled) return;
+  if (name === 'start') {
+    tone(440, 0, 0.08, 'sine', 0.06);
+    tone(660, 0.08, 0.11, 'sine', 0.07);
+  } else if (name === 'quiz') {
+    tone(523, 0, 0.08, 'triangle', 0.06);
+    tone(784, 0.09, 0.12, 'triangle', 0.07);
+  } else if (name === 'correct') {
+    tone(660, 0, 0.07, 'sine', 0.07);
+    tone(880, 0.07, 0.09, 'sine', 0.08);
+  } else if (name === 'wrong') {
+    tone(220, 0, 0.14, 'sawtooth', 0.05);
+    tone(165, 0.11, 0.16, 'sawtooth', 0.04);
+  } else if (name === 'level') {
+    tone(523, 0, 0.08, 'triangle', 0.06);
+    tone(659, 0.08, 0.08, 'triangle', 0.07);
+    tone(784, 0.16, 0.14, 'triangle', 0.08);
+  } else if (name === 'clear') {
+    tone(523, 0, 0.1, 'triangle', 0.07);
+    tone(659, 0.1, 0.1, 'triangle', 0.08);
+    tone(784, 0.2, 0.1, 'triangle', 0.09);
+    tone(1047, 0.32, 0.22, 'triangle', 0.09);
+  }
+}
+
+function flipCardToHidden(cardEl) {
+  cardEl.classList.add('flip-hide');
+  setTimeout(function() {
+    cardEl.textContent = '？';
+    cardEl.classList.add('hidden');
+  }, 160);
+  setTimeout(function() {
+    cardEl.classList.remove('flip-hide');
+  }, 360);
+}
+
+function launchConfetti() {
+  var colors = ['#64dfdf', '#ffd166', '#f4a261', '#e63946', '#52b788', '#c96eff'];
+  for (var i = 0; i < 42; i++) {
+    var piece = document.createElement('div');
+    piece.className = 'confetti';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = (Math.random() * 0.35) + 's';
+    piece.style.animationDuration = (1.2 + Math.random() * 0.8) + 's';
+    document.body.appendChild(piece);
+    setTimeout(function(el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2400, piece);
+  }
+}
+
+function updateSoundButton() {
+  var btn = document.getElementById('sound-btn');
+  if (!btn) return;
+  btn.textContent = soundEnabled ? '🔊 音 ON' : '🔇 音 OFF';
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem(SOUND_KEY, soundEnabled ? 'on' : 'off');
+  updateSoundButton();
+  renderSettings();
+  if (soundEnabled) playSound('correct');
+}
+
+// ---- ゲーム ----
+function maxLevelForDifficulty() {
+  return maxLevelForDiffKey(difficulty);
+}
+
+function maxLevelForDiffKey(diffKey) {
+  var diff = DIFF[diffKey] || DIFF.normal;
+  return Math.min(MAX_LEVEL, Math.floor((diff.maxCards - 4) / 2) + 1);
+}
+
+function maxLevelForScore(score) {
+  if (score && score.diffKey && DIFF[score.diffKey]) return maxLevelForDiffKey(score.diffKey);
+  var label = score && score.diff;
+  var key = Object.keys(DIFF).find(function(k) { return DIFF[k].label === label; });
+  return key ? maxLevelForDiffKey(key) : maxLevelForDifficulty();
+}
+
+function cardsCount() { return 4 + (level - 1) * 2; }
+
+function getGrid() {
+  var n = cardsCount();
+  if (n <= 4)  return [2, 2];
+  if (n <= 6)  return [2, 3];
+  if (n <= 9)  return [3, 3];
+  if (n <= 12) return [3, 4];
+  return [4, 4];
+}
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+function seedFromText(text) {
+  var h = 2166136261;
+  for (var i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function seededRandom(seedText) {
+  var seed = seedFromText(seedText);
+  return function() {
+    seed += 0x6D2B79F5;
+    var t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleSeeded(arr, seedText) {
+  var a = arr.slice();
+  var rand = seededRandom(seedText);
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+function hiddenCountForCurrentSettings() {
+  return Math.max(1, Math.round(cards.length * HIDE[hideRate].rate));
+}
+
+function startGame() {
+  gameMode = 'normal';
+  playSound('start');
+  level = 1;
+  runTotalTime = 0;
+  beginGame();
+}
+
+function startDailyChallenge() {
+  gameMode = 'daily';
+  playSound('start');
+  setDiff('normal');
+  setHide('mid');
+  level = 1;
+  runTotalTime = 0;
+  beginGame();
+}
+
+function startPractice() {
+  gameMode = 'practice';
+  playSound('start');
+  level = Math.min(practiceLevel, maxLevelForDifficulty());
+  runTotalTime = 0;
+  beginGame();
+}
+
+function beginGame() {
+  playerName = document.getElementById('name-input').value.trim() || 'ゲスト';
+  localStorage.setItem('emoji_memory_name', playerName);
+
+  if (level === 1) runTotalTime = 0;
+
+  showScreen('game-screen');
+
+  // バッジ
+  var info  = DIFF[difficulty];
+  var hinfo = HIDE[hideRate];
+  var minfo = MEMORY_MODE[memoryMode];
+  var badgesEl = document.getElementById('game-badges');
+  badgesEl.innerHTML =
+    '<div class="badge">Level ' + level + ' / ' + maxLevelForDifficulty() + '</div>' +
+    (gameMode === 'daily' ? '<div class="badge">今日の問題</div>' : '') +
+    (gameMode === 'practice' ? '<div class="badge">練習</div>' : '') +
+    '<div class="badge ' + minfo.badge + '">' + minfo.label + '</div>' +
+    '<div class="badge">' + currentTheme().label + '</div>' +
+    '<div class="badge ' + hinfo.badge + '">' + playRuleLabel() + '</div>' +
+    '<div class="badge">ミスOK ' + info.miss + '</div>' +
+    '<div class="badge ' + info.badge  + '">' + info.label  + '</div>';
+
+  // カード
+  var n = cardsCount();
+  var seed = todayKey() + '-' + selectedTheme + '-' + memoryMode + '-level-' + level;
+  var themeEmojis = currentEmojis();
+  cards = (gameMode === 'daily' ? shuffleSeeded(themeEmojis, seed + '-cards') : shuffle(themeEmojis)).slice(0, n);
+
+  var cols = getGrid()[1];
+  var grid = document.getElementById('grid');
+  grid.style.gridTemplateColumns = 'repeat(' + cols + ', var(--card-size))';
+  grid.innerHTML = '';
+  cards.forEach(function(emoji) {
+    var div = document.createElement('div');
+    div.className = 'card';
+    div.textContent = emoji;
+    grid.appendChild(div);
+  });
+
+  document.getElementById('choices').innerHTML = '';
+  document.getElementById('progress').textContent = '';
+  document.getElementById('timer').textContent = '';
+  document.getElementById('game-status').textContent = '覚えてね！';
+
+  var sec = info.sec;
+  document.getElementById('countdown').textContent = sec;
+
+  var t = setInterval(function() {
+    sec--;
+    document.getElementById('countdown').textContent = sec > 0 ? sec : '';
+    if (sec <= 0) { clearInterval(t); startQuiz(); }
+  }, 1000);
+}
+
+function startQuiz() {
+  document.getElementById('countdown').textContent = '';
+  playSound('quiz');
+
+  if (memoryMode === 'order') {
+    hiddenIndexes = cards.map(function(_, i) { return i; });
+  } else {
+    var indexes = cards.map(function(_, i) { return i; });
+    var seed = todayKey() + '-' + selectedTheme + '-' + memoryMode + '-level-' + level;
+    hiddenIndexes = (gameMode === 'daily' ? shuffleSeeded(indexes, seed + '-hidden') : shuffle(indexes)).slice(0, hiddenCountForCurrentSettings());
+    hiddenIndexes.sort(function(a, b) { return a - b; });
+  }
+
+  answers = [];
+  for (var i = 0; i < hiddenIndexes.length; i++) answers.push(null);
+  currentQuestionIndex = 0;
+
+  var cardEls = document.getElementById('grid').children;
+  hiddenIndexes.forEach(function(i) {
+    flipCardToHidden(cardEls[i]);
+  });
+
+  quizStartTime = performance.now();
+  timerInterval = setInterval(function() {
+    var e = (performance.now() - quizStartTime) / 1000;
+    document.getElementById('timer').textContent = '⏱ ' + fmtTime(e);
+  }, 50);
+
+  showQuestion();
+}
+
+function showQuestion() {
+  var qi = currentQuestionIndex;
+  document.getElementById('progress').textContent = '問題 ' + (qi + 1) + ' / ' + hiddenIndexes.length;
+  document.getElementById('game-status').textContent = memoryMode === 'order' ? '左上から順番に思い出そう！' : '何の絵文字があったかな？';
+
+  var cardEls = document.getElementById('grid').children;
+  hiddenIndexes.forEach(function(idx, i) {
+    cardEls[idx].classList.toggle('active', i === qi);
+  });
+
+  var correct = memoryMode === 'order' ? cards[qi] : cards[hiddenIndexes[qi]];
+  var seed = todayKey() + '-' + selectedTheme + '-' + memoryMode + '-level-' + level + '-q-' + qi;
+  var pool = currentEmojis();
+  var others  = (gameMode === 'daily' ? shuffleSeeded(pool.filter(function(e) { return e !== correct; }), seed + '-others') : shuffle(pool.filter(function(e) { return e !== correct; }))).slice(0, 3);
+  var choices = gameMode === 'daily' ? shuffleSeeded([correct].concat(others), seed + '-choices') : shuffle([correct].concat(others));
+
+  var choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  choices.forEach(function(emoji) {
+    var btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = emoji;
+    btn.onclick = function() { selectAnswer(emoji, correct, btn); };
+    choicesEl.appendChild(btn);
+  });
+}
+
+function selectAnswer(selected, correct, btn) {
+  var qi = currentQuestionIndex;
+  var isCorrect = selected === correct;
+  answers[qi] = isCorrect;
+  playSound(isCorrect ? 'correct' : 'wrong');
+
+  var cardEls = document.getElementById('grid').children;
+  var cardEl  = cardEls[memoryMode === 'order' ? qi : hiddenIndexes[qi]];
+
+  document.querySelectorAll('.choice-btn').forEach(function(b) {
+    b.disabled = true;
+    if (b.textContent === correct) b.classList.add('correct');
+    else if (b === btn && !isCorrect) b.classList.add('wrong');
+  });
+
+  cardEl.classList.add(isCorrect ? 'correct' : 'wrong');
+  cardEl.textContent = correct;
+
+  setTimeout(function() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < hiddenIndexes.length) showQuestion();
+    else finishQuiz();
+  }, 350);
+}
+
+function finishQuiz() {
+  var elapsed = (performance.now() - quizStartTime) / 1000;
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  var correctCount = answers.filter(function(a) { return a; }).length;
+  var total        = answers.length;
+  var missCount    = total - correctCount;
+  var allowedMiss  = DIFF[difficulty].miss;
+  var levelPassed  = missCount <= allowedMiss;
+
+  document.getElementById('choices').innerHTML = '';
+  document.getElementById('timer').textContent = '';
+  document.getElementById('progress').textContent = '';
+  document.getElementById('game-status').textContent = '';
+
+  var cardEls = document.getElementById('grid').children;
+  hiddenIndexes.forEach(function(idx) { cardEls[idx].classList.remove('active'); });
+
+  setTimeout(function() {
+    if (levelPassed) {
+      runTotalTime += elapsed;
+
+      if (gameMode === 'practice') {
+        playSound('level');
+        document.getElementById('result-icon').textContent  = '💪';
+        document.getElementById('result-title').textContent = 'Level ' + level + ' 練習クリア！';
+        document.getElementById('result-time').textContent  = '今回 ' + fmtTime(elapsed);
+        document.getElementById('result-rank').textContent  = MEMORY_MODE[memoryMode].label + ' / ' + DIFF[difficulty].label + ' / ' + playRuleLabel();
+        document.getElementById('result-new').textContent   = '';
+        document.getElementById('result-detail').textContent = 'ミス ' + missCount + ' / ' + allowedMiss + ' で通過。記録には残らない練習モードです。';
+        document.getElementById('result-achievements').innerHTML = '';
+        document.getElementById('next-btn').textContent     = '練習を終える';
+        lastWon = false;
+        level = 1;
+        runTotalTime = 0;
+      } else
+      if (level === maxLevelForDifficulty()) {
+        playSound('clear');
+        launchConfetti();
+        document.getElementById('result-icon').textContent  = '🏆';
+        document.getElementById('result-title').textContent = '全クリア！';
+        document.getElementById('result-time').textContent  = '合計 ' + fmtTime(runTotalTime);
+        var achievementCandidates = ['first_clear'];
+        if (runTotalTime <= 30) achievementCandidates.push('speed_clear');
+
+        if (gameMode === 'daily') {
+          var isDailyBest = saveTodayBest(runTotalTime);
+          var todayBest = getTodayBest();
+          if (isDailyBest) launchConfetti();
+          achievementCandidates.push('daily_clear');
+          if (dailyClearCount() >= 3) achievementCandidates.push('daily_3');
+          document.getElementById('result-rank').textContent  = todayLabel() + 'のベスト ' + fmtTime(todayBest);
+          document.getElementById('result-new').textContent   = isDailyBest ? '🎊 今日のベスト更新！' : '';
+          document.getElementById('result-detail').textContent = (isDailyBest ? 'すばらしい更新です。' : '今日の固定問題をクリア。') + '明日はまた違う問題になるよ。ミス ' + missCount + ' / ' + allowedMiss + ' で通過。';
+          updateDailyStatus();
+        } else {
+          // 全クリア → ランキング登録
+          var entry = {
+            name: playerName,
+            time: runTotalTime,
+            modeKey: memoryMode,
+            mode: MEMORY_MODE[memoryMode].label,
+            hideKey: playRuleKey(),
+            hide: playRuleLabel(),
+            diffKey: difficulty,
+            diff: DIFF[difficulty].label,
+            date: new Date().toLocaleDateString('ja-JP'),
+          };
+          var previousBest = currentBestBeforeSave();
+          var isPersonalBest = !previousBest || runTotalTime < previousBest.time;
+          saveScore(entry);
+          var rank = getRank(entry);
+          if (difficulty === 'extreme') achievementCandidates.push('extreme_clear');
+          if (hideRate === 'all') achievementCandidates.push('all_hidden_clear');
+          document.getElementById('result-rank').textContent  = MEMORY_MODE[memoryMode].label + ' / ' + DIFF[difficulty].label + ' / ' + playRuleLabel() + ' で ' + rank + '位';
+          document.getElementById('result-new').textContent   = isPersonalBest ? '🎊 自己ベスト更新！' : rank === 1 ? '🎊 新記録！' : '';
+          document.getElementById('result-detail').textContent = (isPersonalBest ? '前回ベストを更新しました。' : 'ランキングに記録したよ。') + 'ミス ' + missCount + ' / ' + allowedMiss + ' で通過。';
+          if (isPersonalBest) launchConfetti();
+        }
+        var newAchievements = awardAchievements(achievementCandidates);
+        document.getElementById('result-achievements').innerHTML = newAchievements.length > 0 ? achievementChips(newAchievements) : '';
+        document.getElementById('next-btn').textContent     = '終了';
+        lastWon = false;
+        level = 1;
+        runTotalTime = 0;
+      } else {
+        playSound('level');
+        // 途中レベルクリア
+        document.getElementById('result-icon').textContent  = '🎉';
+        document.getElementById('result-title').textContent = 'Level ' + level + ' クリア！';
+        document.getElementById('result-time').textContent  = '今回 ' + fmtTime(elapsed);
+        document.getElementById('result-rank').textContent  = 'ここまで合計 ' + fmtTime(runTotalTime);
+        document.getElementById('result-new').textContent   = '';
+        document.getElementById('result-detail').textContent = (gameMode === 'daily' ? '今日の問題、' : '') + 'ミス ' + missCount + ' / ' + allowedMiss + ' で通過。次は Level ' + (level + 1) + '。';
+        document.getElementById('result-achievements').innerHTML = '';
+        document.getElementById('next-btn').textContent     = '次のレベルへ！';
+        lastWon = true;
+        level++;
+      }
+    } else {
+      document.getElementById('result-icon').textContent  = '😢';
+      document.getElementById('result-title').textContent = correctCount + ' / ' + total + ' 正解';
+      document.getElementById('result-time').textContent  = 'Level ' + level + ' で終了';
+      document.getElementById('result-rank').textContent  = '';
+      document.getElementById('result-new').textContent   = '';
+      document.getElementById('result-detail').textContent = (gameMode === 'daily' ? '今日の問題は固定。' : gameMode === 'practice' ? '練習なので気軽に再挑戦できます。' : '') + 'ミス ' + missCount + ' / ' + allowedMiss + '。また挑戦しよう。';
+      document.getElementById('result-achievements').innerHTML = '';
+      document.getElementById('next-btn').textContent     = '終了';
+      lastWon = false;
+      level = 1;
+      runTotalTime = 0;
+    }
+
+    showScreen('result-screen');
+  }, 300);
+}
+
+function onNextBtn() {
+  if (lastWon) {
+    beginGame();
+  } else {
+    showScreen('start-screen');
+  }
+}
+
+// ---- ランキング ----
+function renderRanking() {
+  var sorted = getCurrentSortedScores();
+  var list   = document.getElementById('ranking-list');
+  var filter = document.getElementById('ranking-filter');
+  filter.textContent = MEMORY_MODE[memoryMode].label + ' / ' + DIFF[difficulty].label + ' / ' + playRuleLabel() + ' の記録';
+  list.innerHTML = '';
+
+  if (sorted.length === 0) {
+    list.innerHTML = '<div id="ranking-empty">この設定の記録はまだありません</div>';
+    return;
+  }
+
+  sorted.slice(0, 100).forEach(function(s, i) {
+    var rank = i + 1;
+    var div  = document.createElement('div');
+    div.className = 'rank-entry';
+
+    var numClass = rank === 1 ? 'top1' : rank === 2 ? 'top2' : rank === 3 ? 'top3' : '';
+    var medal    = rank === 1 ? '🥇'  : rank === 2 ? '🥈'  : rank === 3 ? '🥉'  : String(rank);
+
+    div.innerHTML =
+      '<div class="rank-num ' + numClass + '">' + medal + '</div>' +
+      '<div class="rank-info">' +
+        '<div class="rank-name">' + esc(s.name) + '</div>' +
+        '<div class="rank-meta">' + esc(s.mode || '場所記憶') + ' / ' + esc(s.diff) + ' / ' + esc(s.hide) + ' / ' + esc(s.date) + '</div>' +
+      '</div>' +
+      '<div>' +
+        '<div class="rank-time">' + fmtTime(s.time) + '</div>' +
+        '<div class="rank-level">全' + maxLevelForScore(s) + 'クリア</div>' +
+      '</div>';
+
+    list.appendChild(div);
+  });
+
+  if (sorted.length > 100) {
+    var more = document.createElement('div');
+    more.className = 'rank-more';
+    more.textContent = '101位〜' + sorted.length + '位 (他 ' + (sorted.length - 100) + ' 件)';
+    list.appendChild(more);
+  }
+}
+
+function statBox(label, value, note) {
+  return '<div class="stat-box">' +
+    '<div class="stat-label">' + esc(label) + '</div>' +
+    '<div class="stat-value">' + esc(value) + '</div>' +
+    '<div class="stat-note">' + esc(note || '') + '</div>' +
+  '</div>';
+}
+
+function renderStats() {
+  var normalBest = bestNormalScore();
+  var todayBest = getTodayBest();
+  var dailyScores = loadDailyScores();
+  var dailyCount = Object.keys(dailyScores).length;
+  var streak = dailyStreak();
+  var achievements = loadAchievements();
+  var allScores = getSortedScores();
+  var statsGrid = document.getElementById('stats-grid');
+
+  statsGrid.innerHTML =
+    statBox('今日のベスト', todayBest ? fmtTime(todayBest) : '未クリア', todayLabel()) +
+    statBox('通常自己ベスト', normalBest ? fmtTime(normalBest.time) : '未クリア', normalBest ? (normalBest.mode || '場所記憶') + ' / ' + normalBest.diff + ' / ' + normalBest.hide : '全クリアで記録') +
+    statBox('デイリー達成日数', String(dailyCount) + '日', '連続 ' + streak + '日') +
+    statBox('獲得称号', achievements.length + ' / ' + Object.keys(ACHIEVEMENTS).length, achievements.length ? 'いい感じに増えてきた' : 'まずは全クリア');
+
+  renderDailyCalendar(dailyScores);
+
+  var recent = allScores.slice().sort(function(a, b) {
+    return String(b.date || '').localeCompare(String(a.date || '')) || a.time - b.time;
+  }).slice(0, 5);
+  var list = document.getElementById('recent-list');
+  if (recent.length === 0) {
+    list.innerHTML = '<div class="stats-empty">通常モードを全クリアするとここに記録が出るよ</div>';
+    return;
+  }
+  list.innerHTML = recent.map(function(s) {
+    return '<div class="recent-entry">' +
+      '<div><div>' + esc(s.name || 'ゲスト') + '</div>' +
+      '<div class="recent-meta">' + esc(s.mode || '場所記憶') + ' / ' + esc(s.diff || '-') + ' / ' + esc(s.hide || '-') + ' / ' + esc(s.date || '-') + '</div></div>' +
+      '<div class="recent-time">' + fmtTime(s.time) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderDailyCalendar(dailyScores) {
+  var el = document.getElementById('calendar-list');
+  if (!el) return;
+  var days = [];
+  for (var i = 6; i >= 0; i--) {
+    var d = new Date();
+    d.setDate(d.getDate() - i);
+    var key = dateKey(d);
+    var record = dailyScores[key];
+    days.push({
+      key: key,
+      label: dateLabel(d),
+      record: record
+    });
+  }
+  el.innerHTML = days.map(function(day) {
+    return '<div class="calendar-day ' + (day.record ? 'done' : '') + '">' +
+      '<div>' + esc(day.label) + '</div>' +
+      '<div class="calendar-mark">' + (day.record ? '✓' : '·') + '</div>' +
+      '<div class="calendar-time">' + (day.record ? fmtTime(day.record.time) : '') + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function refreshHomePanels() {
+  updateDailyStatus();
+  updateAchievementsDisplay();
+  renderThemeSelector();
+  updateSoundButton();
+  renderSettings();
+}
+
+function renderSettings() {
+  var el = document.getElementById('settings-summary');
+  if (!el) return;
+  var normalCount = loadScores().length;
+  var dailyCount = dailyClearCount();
+  var achievementCount = loadAchievements().length;
+  var themeName = currentTheme().label;
+  el.innerHTML =
+    '通常記録: ' + normalCount + '件<br>' +
+    'デイリー達成: ' + dailyCount + '日<br>' +
+    '称号: ' + achievementCount + ' / ' + Object.keys(ACHIEVEMENTS).length + '<br>' +
+    'テーマ: ' + esc(themeName) + '<br>' +
+    '音: ' + (soundEnabled ? 'ON' : 'OFF');
+}
+
+function resetScores() {
+  if (!confirm('通常ランキング記録をリセットしますか？')) return;
+  localStorage.removeItem(LS_KEY);
+  refreshHomePanels();
+}
+
+function resetDailyScores() {
+  if (!confirm('デイリー記録をリセットしますか？')) return;
+  localStorage.removeItem(DAILY_KEY);
+  refreshHomePanels();
+}
+
+function resetAchievements() {
+  if (!confirm('称号をリセットしますか？テーマの一部もロック状態に戻ります。')) return;
+  localStorage.removeItem(ACHIEVEMENT_KEY);
+  if (!themeUnlocked(selectedTheme)) {
+    selectedTheme = 'mix';
+    localStorage.setItem(THEME_KEY, selectedTheme);
+  }
+  applyVisualTheme();
+  refreshHomePanels();
+}
+
+function resetTheme() {
+  if (!confirm('選択中のテーマをミックスに戻しますか？')) return;
+  selectedTheme = 'mix';
+  localStorage.setItem(THEME_KEY, selectedTheme);
+  applyVisualTheme();
+  refreshHomePanels();
+}
+
+function resetAllData() {
+  if (!confirm('名前以外の保存データをすべてリセットしますか？')) return;
+  localStorage.removeItem(LS_KEY);
+  localStorage.removeItem(DAILY_KEY);
+  localStorage.removeItem(ACHIEVEMENT_KEY);
+  localStorage.removeItem(THEME_KEY);
+  localStorage.removeItem(SOUND_KEY);
+  selectedTheme = 'mix';
+  soundEnabled = true;
+  applyVisualTheme();
+  refreshHomePanels();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function updateDailyStatus() {
+  var best = getTodayBest();
+  var el = document.getElementById('daily-status');
+  if (!el) return;
+  el.textContent = best ? todayLabel() + 'のベスト: ' + fmtTime(best) : todayLabel() + 'の固定問題に挑戦しよう';
+}
+
+// 前回の名前を復元
+var savedName = localStorage.getItem('emoji_memory_name');
+if (savedName) document.getElementById('name-input').value = savedName;
+var savedTheme = localStorage.getItem(THEME_KEY);
+if (savedTheme && THEMES[savedTheme] && themeUnlocked(savedTheme)) selectedTheme = savedTheme;
+soundEnabled = localStorage.getItem(SOUND_KEY) !== 'off';
+applyVisualTheme();
+updateDailyStatus();
+updateAchievementsDisplay();
+renderThemeSelector();
+updateSoundButton();
+updateDifficultySummary();
+updatePracticeLevelButtons();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('service-worker.js').catch(function() {});
+  });
+}
+</script>
+</body>
+</html>

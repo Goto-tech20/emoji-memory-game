@@ -1,0 +1,20 @@
+{
+  "name": "絵文字記憶ゲーム",
+  "short_name": "記憶ゲーム",
+  "description": "毎日遊べる絵文字の記憶トレーニングゲーム",
+  "lang": "ja",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16213e",
+  "theme_color": "#16213e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
